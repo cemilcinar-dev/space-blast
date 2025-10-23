@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Space Blast: Asteroid Shooter</title>
+    <!-- Use the Inter font for a clean, modern look -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /*
+         * Custom CSS for Game Aesthetics
+         * Using a dark, space-themed palette.
+         */
+        :root {
+            --bg-color: #0d1117; /* Dark space background */
+            --primary-color: #58a6ff; /* Neon blue for highlights */
+            --secondary-color: #f0f6fc; /* Off-white for text */
+            --button-bg: #21262d; /* Dark button base */
+            --button-hover: #30363d;
+            --danger-color: #f85149;
+            --score-color: #a7f3d0; /* Light green for score */
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--secondary-color);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .game-container {
+            width: 95%;
+            max-width: 800px; /* Max size for desktop play */
+            padding: 1rem;
+            border: 2px solid var(--primary-color);
+            box-shadow: 0 0 20px var(--primary-color);
+            background: #161b22; /* Slightly lighter inner panel */
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            color: var(--primary-color);
+            text-align: center;
+            margin-top: 0;
+            margin-bottom: 1rem;
+            font-size: 1.8rem;
+        }
+
+        /* Canvas Styling */
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            aspect-ratio: 16 / 9; /* Maintain aspect ratio */
+            background-color: #000000;
+            border: 1px solid var(--primary-color);
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        /* Controls and Scoreboard */
+        .controls, .scoreboard {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 1rem;
+            flex-wrap: wrap; /* Allows wrapping on smaller screens */
+            gap: 10px;
+        }
+
+        .info-text {
+            font-size: 0.9rem;
+            color: var(--secondary-color);
+        }
+
+        .score-display {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: var(--score-color);
+        }
+
+        /* Buttons */
+        .btn {
+            background-color: var(--button-bg);
+            color: var(--secondary-color);
+            border: 1px solid var(--primary-color);
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 1rem;
+            font-weight: 700;
+        }
+
+        .btn:hover {
+            background-color: var(--primary-color);
+            color: var(--bg-color);
+            box-shadow: 0 0 10px var(--primary-color);
+        }
+
+        .btn-start {
+            background-color: var(--primary-color);
+            color: var(--bg-color);
+            border: none;
+        }
+        .btn-start:hover {
+            background-color: #85e8a5;
+            box-shadow: 0 0 15px #85e8a5;
+        }
+
+        .btn-reset {
+            background-color: var(--danger-color);
+            border-color: var(--danger-color);
+        }
+        .btn-reset:hover {
+            background-color: #ff7b72;
+        }
+        
+        /* Game Over Message Box */
+        #messageBox {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            border: 2px solid var(--danger-color);
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            z-index: 100;
+            width: 80%;
+            max-width: 400px;
+            box-shadow: 0 0 30px var(--danger-color);
+            display: none; /* Initially hidden */
+        }
+
+        #messageBox h2 {
+            color: var(--danger-color);
+            margin-top: 0;
+        }
+        #messageBox p {
+            font-size: 1.1rem;
+        }
+
+        /* Responsive Adjustments */
+        @media (max-width: 600px) {
+            .game-container {
+                padding: 0.5rem;
+            }
+            h1 {
+                font-size: 1.5rem;
+            }
+            .controls, .scoreboard {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .btn {
+                width: 100%;
+                margin-top: 0.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <h1>Space Blast: Asteroid Shooter</h1>
+        
+        <canvas id="gameCanvas"></canvas>
+
+        <div class="scoreboard">
+            <span class="info-text">
+                Controls: **Mouse Click / Spacebar** to Shoot, **Mouse Move** to Control Ship
+            </span>
+            <div class="score-display">
+                Score: <span id="currentScore">0</span> | Lives: <span id="currentLives">3</span>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-start" id="startButton">Start Game</button>
+            <button class="btn btn-reset" id="resetButton">Reset Score</button>
+        </div>
+
+    </div>
+
+    <!-- Game Over Message Box -->
+    <div id="messageBox">
+        <h2 id="messageTitle">Game Over!</h2>
+        <p id="messageText">You have been destroyed by asteroids.</p>
+        <p>Final Score: <strong id="finalScore">0</strong></p>
+        <button class="btn btn-start" id="messageCloseButton">Play Again</button>
+    </div>
+
+    <script>
+        // --- Game Setup ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreDisplay = document.getElementById('currentScore');
+        const livesDisplay = document.getElementById('currentLives');
+        const startButton = document.getElementById('startButton');
+        const resetButton = document.getElementById('resetButton');
+        const messageBox = document.getElementById('messageBox');
+        const finalScoreText = document.getElementById('finalScore');
+        const messageCloseButton = document.getElementById('messageCloseButton');
+
+        // Global Game State
+        let gameState = {
+            isRunning: false,
+            score: 0,
+            lives: 3,
+            ship: { x: 0, y: 0, width: 20, height: 20, speed: 5 },
+            bullets: [],
+            asteroids: [],
+            lastTime: 0,
+            asteroidInterval: 1000, // Time in ms between asteroid spawns
+            timeSinceLastAsteroid: 0
+        };
+
+        // Initialize user ID for local storage (for persistent high score)
+        const userId = 'game-user-id'; // Simple identifier for this local storage game
+
+        // Constants
+        const BULLET_SPEED = 7;
+        const BULLET_SIZE = 4;
+        const ASTEROID_SPEED_MIN = 1;
+        const ASTEROID_SPEED_MAX = 4;
+        const ASTEROID_SIZE_MIN = 15;
+        const ASTEROID_SIZE_MAX = 40;
+        const SHIP_COLOR = '#00f7ff'; // Cyan
+        const BULLET_COLOR = '#ff00ff'; // Magenta
+        const ASTEROID_COLOR = '#cccccc'; // Light Gray
+
+        /**
+         * Converts base64 to ArrayBuffer for audio processing (TTS)
+         * Not used in this version but included as a utility if sound were added.
+         */
+        function base64ToArrayBuffer(base64) {
+            const binaryString = atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+        
+        /**
+         * Creates a standard WAV file header for 16-bit PCM audio
+         */
+        function pcmToWav(pcmData, sampleRate) {
+            const numChannels = 1;
+            const bytesPerSample = 2; // 16-bit PCM
+            const byteRate = sampleRate * numChannels * bytesPerSample;
+            const blockAlign = numChannels * bytesPerSample;
+            const dataSize = pcmData.byteLength;
+            const buffer = new ArrayBuffer(44 + dataSize);
+            const view = new DataView(buffer);
+            
+            // RIFF chunk
+            view.setUint32(0, 0x52494646, false); // "RIFF"
+            view.setUint32(4, 36 + dataSize, true); // Chunk size
+            view.setUint32(8, 0x57415645, false); // "WAVE"
+
+            // FMT chunk
+            view.setUint32(12, 0x666d7420, false); // "fmt "
+            view.setUint32(16, 16, true); // Sub-chunk size (16 for PCM)
+            view.setUint16(20, 1, true); // Audio format (1 for PCM)
+            view.setUint16(22, numChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, byteRate, true);
+            view.setUint16(32, blockAlign, true);
+            view.setUint16(34, bytesPerSample * 8, true); // Bits per sample (16)
+
+            // DATA chunk
+            view.setUint32(36, 0x64617461, false); // "data"
+            view.setUint32(40, dataSize, true);
+
+            // Copy PCM data
+            const pcm8 = new Uint8Array(pcmData.buffer);
+            for (let i = 0; i < dataSize; i++) {
+                view.setUint8(44 + i, pcm8[i]);
+            }
+            
+            return new Blob([view], { type: 'audio/wav' });
+        }
+
+
+        // --- Game Logic Functions ---
+
+        /**
+         * Sets up the canvas size and initial ship position.
+         */
+        function initCanvas() {
+            // Set canvas size based on container size, maintaining aspect ratio
+            const container = canvas.parentElement;
+            const width = container.clientWidth;
+            // The aspect ratio is 16:9, so height = width * (9/16)
+            const height = width * (9/16); 
+            canvas.width = width;
+            canvas.height = height;
+
+            // Initialize ship position to the bottom center
+            gameState.ship.x = canvas.width / 2;
+            gameState.ship.y = canvas.height - gameState.ship.height;
+        }
+
+        /**
+         * Resets the game state and starts the main loop.
+         */
+        function startGame() {
+            if (gameState.isRunning) return;
+
+            gameState.isRunning = true;
+            gameState.score = 0;
+            gameState.lives = 3;
+            gameState.bullets = [];
+            gameState.asteroids = [];
+            gameState.timeSinceLastAsteroid = 0;
+            gameState.asteroidInterval = 1000;
+            
+            updateScoreboard();
+            hideMessageBox();
+            
+            // Reset ship position
+            gameState.ship.x = canvas.width / 2;
+            gameState.ship.y = canvas.height - gameState.ship.height;
+
+            // Start the main game loop
+            requestAnimationFrame(gameLoop);
+        }
+
+        /**
+         * Ends the game and shows the Game Over message.
+         */
+        function endGame() {
+            gameState.isRunning = false;
+            finalScoreText.textContent = gameState.score;
+            messageTitle.textContent = "Game Over!";
+            messageText.textContent = `You were destroyed by asteroids!`;
+            messageCloseButton.textContent = "Play Again";
+            showMessageBox();
+            
+            // Update the local high score
+            checkAndUpdateHighScore(gameState.score);
+        }
+
+        /**
+         * Hides the custom message box (used for Game Over or Start Screen).
+         */
+        function hideMessageBox() {
+            messageBox.style.display = 'none';
+        }
+
+        /**
+         * Displays the custom message box.
+         */
+        function showMessageBox() {
+            messageBox.style.display = 'block';
+        }
+
+        /**
+         * Updates the score and lives displayed on the UI.
+         */
+        function updateScoreboard() {
+            scoreDisplay.textContent = gameState.score;
+            livesDisplay.textContent = gameState.lives;
+        }
+
+        /**
+         * Draws the spaceship (a simple triangle).
+         */
+        function drawShip() {
+            const s = gameState.ship;
+            ctx.fillStyle = SHIP_COLOR;
+            ctx.beginPath();
+            // Nose
+            ctx.moveTo(s.x, s.y - s.height);
+            // Left wing
+            ctx.lineTo(s.x - s.width / 2, s.y + s.height / 2);
+            // Right wing
+            ctx.lineTo(s.x + s.width / 2, s.y + s.height / 2);
+            ctx.closePath();
+            ctx.fill();
+
+            // Draw a small flame for motion
+            ctx.fillStyle = '#ff7b00'; // Orange
+            ctx.beginPath();
+            ctx.moveTo(s.x - s.width / 4, s.y + s.height / 2);
+            ctx.lineTo(s.x + s.width / 4, s.y + s.height / 2);
+            ctx.lineTo(s.x, s.y + s.height);
+            ctx.fill();
+        }
+
+        /**
+         * Draws a bullet (a small rectangle).
+         */
+        function drawBullet(bullet) {
+            ctx.fillStyle = BULLET_COLOR;
+            ctx.fillRect(bullet.x - BULLET_SIZE / 2, bullet.y - BULLET_SIZE / 2, BULLET_SIZE, BULLET_SIZE * 2);
+        }
+
+        /**
+         * Draws an asteroid (a simple circle).
+         */
+        function drawAsteroid(asteroid) {
+            ctx.fillStyle = ASTEROID_COLOR;
+            ctx.beginPath();
+            ctx.arc(asteroid.x, asteroid.y, asteroid.radius, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Add a crater effect for better look
+            ctx.strokeStyle = '#888';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(asteroid.x + asteroid.radius * 0.3, asteroid.y - asteroid.radius * 0.3, asteroid.radius * 0.4, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        /**
+         * Creates a new bullet at the ship's nose.
+         */
+        function createBullet() {
+            gameState.bullets.push({
+                x: gameState.ship.x,
+                y: gameState.ship.y - gameState.ship.height,
+            });
+        }
+
+        /**
+         * Spawns a new asteroid from the top of the screen.
+         */
+        function createAsteroid() {
+            const radius = Math.random() * (ASTEROID_SIZE_MAX - ASTEROID_SIZE_MIN) + ASTEROID_SIZE_MIN;
+            gameState.asteroids.push({
+                x: Math.random() * canvas.width,
+                y: -radius, // Start just off screen
+                radius: radius,
+                speed: Math.random() * (ASTEROID_SPEED_MAX - ASTEROID_SPEED_MIN) + ASTEROID_SPEED_MIN,
+            });
+        }
+
+        /**
+         * Moves all game objects (bullets and asteroids).
+         * @param {number} delta - Time elapsed since last frame in seconds.
+         */
+        function updateObjects(delta) {
+            // Update bullets
+            gameState.bullets.forEach(bullet => {
+                bullet.y -= BULLET_SPEED;
+            });
+
+            // Update asteroids
+            gameState.asteroids.forEach(asteroid => {
+                asteroid.y += asteroid.speed;
+
+                // Check if asteroid passed the bottom (missed)
+                if (asteroid.y > canvas.height + asteroid.radius) {
+                    // Missed asteroid reduces life
+                    gameState.lives--;
+                    updateScoreboard();
+                    // Mark for removal
+                    asteroid.y = -1000; 
+                }
+            });
+
+            // Filter out-of-bounds bullets and missed asteroids
+            gameState.bullets = gameState.bullets.filter(b => b.y > -BULLET_SIZE * 2);
+            gameState.asteroids = gameState.asteroids.filter(a => a.y < canvas.height + a.radius);
+            
+            // Check for game over
+            if (gameState.lives <= 0) {
+                endGame();
+            }
+        }
+
+        /**
+         * Checks for collisions between bullets and asteroids, and ship and asteroids.
+         */
+        function checkCollisions() {
+            // Bullet-Asteroid collisions
+            gameState.bullets = gameState.bullets.filter(bullet => {
+                let hit = false;
+                gameState.asteroids.forEach(asteroid => {
+                    // Simple distance check for circle-point collision
+                    const dx = bullet.x - asteroid.x;
+                    const dy = bullet.y - asteroid.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+
+                    if (distance < asteroid.radius) {
+                        // Collision!
+                        hit = true;
+                        gameState.score += Math.floor(asteroid.radius); // Score based on size
+                        
+                        // Mark asteroid for removal (by moving it off-screen)
+                        asteroid.y = canvas.height + asteroid.radius * 2; 
+
+                        updateScoreboard();
+                        // Increase difficulty by decreasing spawn interval
+                        gameState.asteroidInterval = Math.max(200, gameState.asteroidInterval * 0.99); 
+                    }
+                });
+                // Keep bullet only if it didn't hit anything
+                return !hit;
+            });
+
+            // Ship-Asteroid collisions
+            gameState.asteroids = gameState.asteroids.filter(asteroid => {
+                // Approximate ship position as a circle for collision check
+                const shipRadius = gameState.ship.width / 2;
+                const shipX = gameState.ship.x;
+                const shipY = gameState.ship.y;
+
+                const dx = shipX - asteroid.x;
+                const dy = shipY - asteroid.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+
+                if (distance < asteroid.radius + shipRadius) {
+                    // Ship Hit! End game immediately.
+                    endGame();
+                    return false; // Remove asteroid
+                }
+                return true; // Keep asteroid
+            });
+        }
+
+        /**
+         * Main drawing function.
+         */
+        function draw() {
+            // Clear the canvas (draw a black background)
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw stars (simple randomized background)
+            for (let i = 0; i < 100; i++) {
+                ctx.fillStyle = 'rgba(255, 255, 255, ' + (Math.random() * 0.7 + 0.3) + ')';
+                ctx.fillRect(Math.random() * canvas.width, Math.random() * canvas.height, 1, 1);
+            }
+
+            // Draw all game objects
+            drawShip();
+            gameState.bullets.forEach(drawBullet);
+            gameState.asteroids.forEach(drawAsteroid);
+        }
+
+        /**
+         * The core game loop (runs at requestAnimationFrame speed).
+         * @param {number} currentTime - Timestamp provided by requestAnimationFrame.
+         */
+        function gameLoop(currentTime) {
+            if (!gameState.isRunning) return;
+
+            // Calculate delta time (time since last frame)
+            const delta = (currentTime - gameState.lastTime) / 1000; // in seconds
+            gameState.lastTime = currentTime;
+
+            // Update time since last asteroid spawn
+            gameState.timeSinceLastAsteroid += delta * 1000; // back to ms
+
+            // Spawn new asteroid if interval passed
+            if (gameState.timeSinceLastAsteroid > gameState.asteroidInterval) {
+                createAsteroid();
+                gameState.timeSinceLastAsteroid = 0;
+            }
+
+            updateObjects(delta);
+            checkCollisions();
+            draw();
+
+            // Request next frame
+            requestAnimationFrame(gameLoop);
+        }
+
+        /**
+         * Loads the locally stored high score and initializes the display.
+         */
+        function loadHighScore() {
+            // In a real app, you would use Firestore here. For a simple local game, localStorage is used.
+            const storedScore = localStorage.getItem('highScore_' + userId);
+            const highScore = storedScore ? parseInt(storedScore) : 0;
+            
+            // Set initial message
+            messageTitle.textContent = "Space Blast";
+            messageText.innerHTML = `Destroy the asteroids! High Score: <strong>${highScore}</strong>`;
+            messageCloseButton.textContent = "Start Game";
+            showMessageBox();
+        }
+
+        /**
+         * Checks if the current score is a new high score and updates localStorage.
+         */
+        function checkAndUpdateHighScore(currentScore) {
+            const storedScore = localStorage.getItem('highScore_' + userId);
+            const highScore = storedScore ? parseInt(storedScore) : 0;
+
+            if (currentScore > highScore) {
+                localStorage.setItem('highScore_' + userId, currentScore);
+                messageText.textContent = "New High Score! Congratulations!";
+            } else {
+                 messageText.textContent = `High Score: ${highScore}. Try again!`;
+            }
+        }
+
+        // --- Event Listeners and Setup ---
+
+        // 1. Mouse Movement: Controls the ship
+        canvas.addEventListener('mousemove', (e) => {
+            if (!gameState.isRunning) return;
+            // Get mouse position relative to canvas
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const mouseX = (e.clientX - rect.left) * scaleX;
+            
+            // Clamp ship position within canvas bounds
+            gameState.ship.x = Math.max(gameState.ship.width / 2, Math.min(canvas.width - gameState.ship.width / 2, mouseX));
+        });
+        
+        // 2. Click/Touch: Fires a bullet
+        function handleFire() {
+             if (gameState.isRunning) {
+                createBullet();
+            } else {
+                // If game is not running, and user clicks canvas, start the game (if message box is open)
+                 if (messageBox.style.display === 'block') {
+                    startGame();
+                }
+            }
+        }
+        canvas.addEventListener('click', handleFire);
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault(); // Prevent scrolling on touch
+            handleFire();
+        });
+
+        // 3. Keyboard Input: Spacebar to fire
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                handleFire();
+            }
+            // Start game with Enter/Return key
+            if (e.code === 'Enter' && !gameState.isRunning) {
+                startGame();
+            }
+        });
+
+        // 4. Button Handlers
+        startButton.addEventListener('click', startGame);
+        messageCloseButton.addEventListener('click', startGame);
+        resetButton.addEventListener('click', () => {
+            localStorage.setItem('highScore_' + userId, 0);
+            alert("High score reset!");
+            loadHighScore();
+            updateScoreboard();
+        });
+
+        // 5. Resize Listener: Keep the canvas responsive
+        window.addEventListener('resize', initCanvas);
+
+        // 6. Initialization on load
+        window.onload = function() {
+            initCanvas();
+            loadHighScore();
+            // Draw initial state (ship and background)
+            draw(); 
+        }
+
+    </script>
+</body>
+</html>
